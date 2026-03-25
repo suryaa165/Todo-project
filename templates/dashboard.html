@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard</title>
+</head>
+<body>
+    <h2>Weekly Schedule</h2>
+    <a href="{{ url_for('logout') }}">Logout</a>
+    <form method="get">
+        <label>Filter Progress: </label>
+        <input type="date" name="filter_start" required>
+        <input type="date" name="filter_end" required>
+        <button type="submit">Show Progress</button>
+        {% if progress is not none %}
+            <span style="margin-left:20px;">Progress: <b>{{ progress }}%</b></span>
+        {% endif %}
+    </form>
+    <br>
+    <table border="1">
+        <tr>
+            <th>Day</th>
+            <th>Activities</th>
+            <!-- <th>Edit</th> -->
+        </tr>
+        {% for day in week_dates %}
+        <tr>
+            <td>{{ day.strftime('%A, %Y-%m-%d') }}</td>
+            <td>
+                <form method="post">
+                    <input type="hidden" name="day" value="{{ day }}">
+                    <input type="hidden" name="update_check" value="1">
+                    <ul style="list-style:none; padding-left:0;">
+                    {% for slot, desc in activities[day] %}
+                        <li>
+                            <input type="checkbox" name="check_{{loop.index0}}" value="1" {% if checked_status[day][loop.index0] %}checked{% endif %} {% if not editable or day > current_date %}disabled{% endif %}>
+                            <b>{{ slot }}</b>: {{ desc }}
+                        </li>
+                    {% endfor %}
+                    </ul>
+                    {% if day == current_date and editable %}
+                        <button type="submit" name="submit_day" value="1">Submit</button>
+                    {% endif %}
+                </form>
+            </td>
+            <!-- Edit option removed -->
+        </tr>
+        {% endfor %}
+    </table>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <ul>
+        {% for message in messages %}
+          <li>{{ message }}</li>
+        {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+    {% if progress is not none and current_date in week_dates %}
+    <h3>Today's Progress</h3>
+    <canvas id="progressPie" width="200" height="200"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{{ url_for('static', filename='piechart.js') }}"></script>
+    <script>
+        renderPieChart({{ progress }});
+    </script>
+    {% endif %}
+</body>
+</html>
