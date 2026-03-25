@@ -17,23 +17,46 @@
         {% endif %}
     </form>
     <br>
+    {% if not user_has_activities %}
+        <h3>Welcome! Add your activities and time slots for your todo list:</h3>
+        <form method="post">
+            <input type="hidden" name="add_activities" value="1">
+            <div id="activity-list">
+                <div>
+                    <input type="text" name="slot_0" placeholder="Time (e.g. 6-8)">
+                    <input type="text" name="desc_0" placeholder="Activity Description">
+                </div>
+            </div>
+            <button type="button" onclick="addActivityField()">Add More</button>
+            <button type="submit">Save Activities</button>
+        </form>
+        <script>
+        let activityCount = 1;
+        function addActivityField() {
+            const div = document.createElement('div');
+            div.innerHTML = `<input type="text" name="slot_${activityCount}" placeholder="Time (e.g. 6-8)"> <input type="text" name="desc_${activityCount}" placeholder="Activity Description">`;
+            document.getElementById('activity-list').appendChild(div);
+            activityCount++;
+        }
+        </script>
+    {% else %}
     <table border="1">
         <tr>
             <th>Day</th>
             <th>Activities</th>
-            <!-- <th>Edit</th> -->
+            <th>Progress</th>
         </tr>
         {% for day in week_dates %}
         <tr>
             <td>{{ day.strftime('%A, %Y-%m-%d') }}</td>
-            <td>
+            <td style="vertical-align:top;">
                 <form method="post">
                     <input type="hidden" name="day" value="{{ day }}">
                     <input type="hidden" name="update_check" value="1">
                     <ul style="list-style:none; padding-left:0;">
                     {% for slot, desc in activities[day] %}
                         <li>
-                            <input type="checkbox" name="check_{{loop.index0}}" value="1" {% if checked_status[day][loop.index0] %}checked{% endif %} {% if not editable or day > current_date %}disabled{% endif %}>
+                            <input type="checkbox" name="check_{{loop.index0}}" value="1" {% if checked_status[day][loop.index0] %}checked{% endif %} {% if not editable or day != current_date %}disabled{% endif %}>
                             <b>{{ slot }}</b>: {{ desc }}
                         </li>
                     {% endfor %}
@@ -43,11 +66,38 @@
                     {% endif %}
                 </form>
             </td>
-            <!-- Edit option removed -->
+            <td style="vertical-align:top;">
+                {% set day_index = loop.index0 %}
+                <canvas id="progressPie{{ day_index }}" width="100" height="100"></canvas>
+                <script>
+                  window.dayProgress = window.dayProgress || [];
+                  window.dayProgress[{{ day_index }}] = {
+                    checked: {{ checked_status[day]|tojson }},
+                    total: {{ activities[day]|length }}
+                  };
+                </script>
+            </td>
         </tr>
         {% endfor %}
     </table>
-    {% with messages = get_flashed_messages() %}
+    {% endif %}
+        {% if user_has_activities %}
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script src="{{ url_for('static', filename='piechart.js') }}"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                if (window.dayProgress) {
+                    for (let i = 0; i < window.dayProgress.length; i++) {
+                        let prog = window.dayProgress[i];
+                        let checkedCount = prog.checked.filter(Boolean).length;
+                        let percent = prog.total > 0 ? Math.round((checkedCount / prog.total) * 100) : 0;
+                        renderPieChart(percent, 'progressPie' + i);
+                    }
+                }
+            });
+        </script>
+        {% endif %}
+        {% with messages = get_flashed_messages() %}
       {% if messages %}
         <ul>
         {% for message in messages %}
@@ -56,14 +106,9 @@
         </ul>
       {% endif %}
     {% endwith %}
-    {% if progress is not none and current_date in week_dates %}
-    <h3>Today's Progress</h3>
-    <canvas id="progressPie" width="200" height="200"></canvas>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ url_for('static', filename='piechart.js') }}"></script>
-    <script>
-        renderPieChart({{ progress }});
-    </script>
+    {% if progress is not none %}
+    <h3>Overall Progress</h3>
+    <span style="margin-left:20px;">Progress: <b>{{ progress }}%</b></span>
     {% endif %}
 </body>
 </html>

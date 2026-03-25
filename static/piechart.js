@@ -1,6 +1,6 @@
 // Pie chart rendering for dashboard
-function renderPieChart(progress) {
-    var ctx = document.getElementById('progressPie').getContext('2d');
+function renderPieChart(progress, canvasId) {
+    var ctx = document.getElementById(canvasId).getContext('2d');
     new Chart(ctx, {
         type: 'pie',
         data: {

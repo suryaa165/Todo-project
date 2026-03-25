@@ -83,14 +83,16 @@ def dashboard():
     activities = {}
     checked_status = {}
     now = datetime.now()
+    user_has_activities = False
     for day in week_dates:
         act = Activity.query.filter_by(user_id=user_id, date=day).first()
         if act:
+            user_has_activities = True
             activities[day] = eval(act.activities)
             checked_status[day] = eval(act.checked) if act.checked else [False]*len(activities[day])
         else:
-            activities[day] = DEFAULT_SCHEDULE
-            checked_status[day] = [False]*len(DEFAULT_SCHEDULE)
+            activities[day] = []
+            checked_status[day] = []
     current_date = now.date()
     editable = now.time() >= time(22, 0)
 
@@ -104,8 +106,26 @@ def dashboard():
         else:
             submitted_days[day] = False
 
-    # Handle activity edit and checkbox update
+    # Handle activity edit, checkbox update, and new user activity creation
     if request.method == 'POST':
+        if 'add_activities' in request.form:
+            # Save new user's activities for all week days
+            slots = []
+            i = 0
+            while True:
+                slot = request.form.get(f'slot_{i}')
+                desc = request.form.get(f'desc_{i}')
+                if slot and desc:
+                    slots.append((slot, desc))
+                    i += 1
+                else:
+                    break
+            for day in week_dates:
+                act = Activity(user_id=user_id, date=day, activities=str(slots), checked=str([False]*len(slots)))
+                db.session.add(act)
+            db.session.commit()
+            flash('Activities saved!')
+            return redirect(url_for('dashboard'))
         if 'update_check' in request.form:
             day_str = request.form['day']
             day = datetime.strptime(day_str, '%Y-%m-%d').date()
@@ -124,8 +144,6 @@ def dashboard():
                 flash('Day submitted!')
             else:
                 flash('Progress updated!')
-            return redirect(url_for('dashboard'))
-            flash('Activities updated!')
             return redirect(url_for('dashboard'))
 
     # Progress filter
@@ -148,7 +166,7 @@ def dashboard():
         except Exception:
             progress = None
 
-    return render_template('dashboard.html', week_dates=week_dates, activities=activities, checked_status=checked_status, editable=editable, progress=progress, current_date=current_date)
+    return render_template('dashboard.html', week_dates=week_dates, activities=activities, checked_status=checked_status, editable=editable, progress=progress, current_date=current_date, user_has_activities=user_has_activities)
 
 if __name__ == '__main__':
     with app.app_context():
